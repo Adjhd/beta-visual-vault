@@ -69,7 +69,9 @@ async function enter(saved) {
   }
 }
 form.onsubmit=e=>{e.preventDefault();enter()}
-if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{})
+if('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{})
+}
 window.addEventListener('pageshow',event=>{if(event.persisted && dispose) {
   try {if(!sessionStorage.getItem(slot)) lock()} catch {lock()}
 }})
@@ -115,7 +117,19 @@ const names = {
 }
 const familyName = name => names[name] || name.split('+').map(x => names[x] || x).join(' / ')
 const label = w => w.post_number ? `P${w.post_number} · ${pad(w.slide)}` : w.style_id
-const role = w => w.character.startsWith('无特定IP') ? '原创' : w.character
+const role = w => w.character_group
+let grouped=false, activeRole=null, roleOrder='recent', returnY=0
+const albums=new Map()
+function albumCover(items) {
+  return items.find(w=>w.width<w.height /*PRIVATE*/&& w.status!=='deleted'/*END*/) || items[0]
+}
+function albumInfo(items) {
+  const codes=items.map(w=>w.code).sort((a,b)=>Number(a.slice(1))-Number(b.slice(1)))
+  if(codes.length===1) return codes[0]
+  const end=codes[codes.length-1]
+  if(Number(end.slice(1))-Number(codes[0].slice(1))===codes.length-1) return codes[0]+'–'+end
+  return new Set(items.map(w=>w.workflow_family)).size+' 种工作流'
+}
 let db, works, stats, scope, results, collection = '', coverIndex = 0, covers
 const query = $('#search input'), aspect = $('#aspect'), family = $('#family'), sort = $('#sort')
 function theme(light) {
@@ -135,6 +149,8 @@ function tab(id) {
   window.scrollTo(0,0)
 }
 function reset() {
+  grouped=false
+  activeRole=null
   query.value = aspect.value = family.value = collection = ''
   toggleFilters(false)
   scope = null
@@ -179,6 +195,26 @@ function toggleFilters(open) {
   $('.filters').scrollLeft=0
 }
 function setupGallery() {
+  for(const w of works) {
+    if(!albums.has(role(w))) albums.set(role(w),[])
+    albums.get(role(w)).push(w)
+  }
+  query.placeholder='搜编号 (#'+String(1).padStart(3,'0')+')、角色、IP、配方'
+  $('#modes').onclick=e=>{
+    const b=e.target.closest('button')
+    if(!b || grouped===(b.value==='roles')) return
+    reset()
+    grouped=b.value==='roles'
+    render()
+    window.scrollTo(0,0)
+  }
+  chips($('#order'),[['recent','最新出现'],['many','作品数最多']],value=>{roleOrder=value;render()})
+  $('#returnRoles').onclick=()=>{
+    activeRole=null
+    render()
+    window.scrollTo(0,returnY)
+  }
+  $('#playRole').onclick=()=>openViewer(results,0)
   $('#filter').onclick=()=>toggleFilters($('#filter').getAttribute('aria-expanded')!=='true')
   const posts = works.filter(w => w.collection==='posts')
   const ids = posts.map(w => w.post_number)
@@ -200,48 +236,91 @@ function setupGallery() {
     const dx = e.changedTouches[0].clientX-start.clientX
     if (Math.abs(dx)>50) showCover(dx<0 ? 1 : -1)
   }
-  query.oninput = render
+  query.oninput = ()=>{
+    if(/^#?\d+$/.test(query.value.trim())) {
+      grouped=false
+      collection=aspect.value=family.value=''
+      scope=null
+    }
+    render()
+  }
   for (const field of [aspect,family,sort]) field.onchange = render
   $('#scope').onclick = $('#clear').onclick = () => {reset(); render()}
   $('#wall').onclick = e => {
     const b = e.target.closest('button')
-    if (b) openViewer(results,Number(b.dataset.idx))
+    if (!b) return
+    if(grouped && !activeRole) {
+      returnY=window.scrollY
+      activeRole=role(results[Number(b.dataset.idx)])
+      render()
+      $('#roleHead').scrollIntoView()
+    } else openViewer(results,Number(b.dataset.idx))
   }
   render()
 }
 function render() {
+  const listing=grouped && !activeRole
+  $('#browse').hidden=!!activeRole
+  $('#roleTools').hidden=!listing
+  $('#roleHead').hidden=!activeRole
+  $('.filters').hidden=grouped
+  $('#filter').hidden=grouped
+  mark($('#modes'),grouped?'roles':'all')
+  mark($('#order'),roleOrder)
   $('#filter').classList.toggle('active',!!(aspect.value || family.value || sort.selectedIndex))
   mark($('#collections'),collection)
   for (const el of [aspect,family,sort]) {
     el.parentNode.querySelector('span').textContent = el.selectedOptions[0].textContent
     el.parentNode.classList.toggle('active',!!el.selectedIndex)
   }
-  $('#hero').hidden = !covers.length || !!(scope || query.value || collection || aspect.value || family.value || sort.selectedIndex)
+  $('#hero').hidden = grouped || !covers.length || !!(scope || query.value || collection || aspect.value || family.value || sort.selectedIndex)
   $('#scope').hidden = !scope
   if (scope) $('#scope').innerHTML = safe(scope.text)+icon('close')
   const term = query.value.toLowerCase().trim()
+  const exact = /^#?\d+$/.test(term) ? '#'+term.replace(/^#?0*/,'').padStart(3,'0') : ''
   results = works.filter(w => {
+    if(activeRole) return role(w)===activeRole
+    if(exact) return w.code===exact
     if (scope && w[scope.type]!==scope.key) return false
     if (collection && (/*PRIVATE*/collection==='pending' ? w.status!=='pending' : /*END*/w.collection!==collection)) return false
     if ((aspect.value==='wide' && w.aspect!=='16:9') || (aspect.value==='portrait' && w.width>=w.height)) return false
     if (family.value && w.workflow_family!==family.value) return false
-    return !term || [w.character,w.ip,w.post_title,label(w),w.style_id,w.workflow_family,familyName(w.workflow_family),
+    return !term || [role(w),w.character,w.character_ip,w.ip,w.post_title,label(w),w.style_id,w.workflow_family,familyName(w.workflow_family),
       w.recipe_note,...w.base_models,...w.loras.map(l => l.name)].join(' ').toLowerCase().includes(term)
   })
   const key = sort.value
   if (key==='featured' && !scope) results.sort((a,b) => /*PRIVATE*/(a.status==='deleted')-(b.status==='deleted') || /*END*/(a.slide||1)-(b.slide||1))
   else if (key==='new') results.sort((a,b) => (b.post_number||0)-(a.post_number||0))
   /*PRIVATE*/else if (key!=='featured') results.sort((a,b) => (b.metrics?.[key]??-1)-(a.metrics?.[key]??-1))/*END*/
-  $('#count').textContent = results.length
+  if(listing) {
+    const hits=new Set(results.map(role))
+    const sets=[...albums.values()].filter(items=>hits.has(role(items[0])))
+    if(roleOrder==='many') sets.sort((a,b)=>b.length-a.length)
+    results=sets.map(albumCover)
+    $('#roleTools span').textContent=sets.reduce((sum,items)=>sum+items.length,0)+' 幅作品'
+  }
+  if(activeRole) {
+    $('#roleHead h2').textContent=activeRole
+    $('#roleHead p').textContent=results[0].character_ip+' · 共 '+results.length+' 幅'
+  }
+  $('#count').textContent = results.length+(listing?' 角色':'')
   $('#empty').hidden = !!results.length
   $('#wall').classList.toggle('wide',aspect.value==='wide')
+  $('#wall').classList.toggle('albums',listing)
+  $('#wall').classList.toggle('versions',!!activeRole)
   resetImages('.work img')
   $('#wall').innerHTML = results.map((w,i) => {
     const meta = /*PRIVATE*/w.metrics?.[key] != null ? (key==='cover_ctr' ? pct(w.metrics[key]) : num(w.metrics[key])) : /*END*/w.aspect
-    return `<button class="work" data-idx="${i}" aria-label="${safe(w.post_title)} ${label(w)}">
+    const items=albums.get(role(w))
+    const badge=listing ? items.length+' 幅' : w.code
+    const caption=listing ? `<b>${safe(role(w))}</b><span>${safe(w.character_ip)}</span><span>${albumInfo(items)}</span>` :
+      activeRole ? `<b>${safe(label(w))}</b><span>${safe(familyName(w.workflow_family))}</span>` :
+      `<b>${safe(role(w))}</b><span>${label(w)}</span><span>${meta}</span>`
+    return `<button class="work" data-idx="${i}" aria-label="${badge} ${safe(role(w))} ${listing?safe(w.character_ip):safe(w.post_title)}">
       <img decoding="async" data-path="${w.thumb_url}" alt="${safe(role(w))}" width="${w.width}" height="${w.height}">
-      ${/*PRIVATE*/w.status==='deleted'?'<small>删稿</small>':/*END*/''}
-      <span class="caption"><b>${safe(role(w))}</b><span>${label(w)}</span><span>${meta}</span></span></button>`
+      <span class="badge">${badge}</span>
+      ${/*PRIVATE*/!listing && w.status==='deleted'?'<small>删稿</small>':/*END*/''}
+      <span class="caption">${caption}</span></button>`
   }).join('')
   $$('.work img').forEach(img=>observer.observe(img))
 }
@@ -283,6 +362,7 @@ function change(step) {
   photo.alt = role(w)+' · '+w.post_title
   slide(w)
   $('#index').textContent=`${pad(current+1)}  /  ${pad(selected.length)}`
+  $('#identity').textContent=w.code+' · '+role(w)
   $('#save').download=w.id+'.jpg'
   let metrics=''
   /*PRIVATE*/
@@ -291,8 +371,24 @@ function change(step) {
     ['浏览',num(w.metrics.views)],['点赞',num(w.metrics.likes)],['收藏',num(w.metrics.collects)],['点击率',pct(w.metrics.cover_ctr)]])}</div>`
   else if(w.status==='pending') metrics='<p>待发布 · 暂无线上数据</p>'
   /*END*/
-  details.innerHTML=`<h2>${safe(role(w))} · ${safe(w.ip)}</h2><p>${label(w)}　${safe(w.post_title)}</p>
+  details.innerHTML=`<div class="split copyRow"><h2><strong>${w.code}</strong> · ${safe(role(w))}</h2>
+    <button id="copyCode" aria-live="polite">复制编号</button></div><p>${safe(w.character_ip)}　${label(w)}　${safe(w.post_title)}</p>
     <p>原图 ${w.width} × ${w.height}　/　${w.aspect}</p>${recipe(w)}${metrics}`
+  $('#copyCode').onclick=async e=>{
+    const button=e.currentTarget, text=w.code+' '+role(w)
+    try {
+      await navigator.clipboard.writeText(text)
+      button.textContent='已复制'
+      setTimeout(()=>{button.textContent='复制编号'},1600)
+    } catch {
+      const input=document.createElement('input')
+      input.value=text
+      input.readOnly=true
+      input.setAttribute('aria-label','长按复制编号')
+      button.replaceWith(input)
+      input.select()
+    }
+  }
   details.scrollTop=0
 }
 function openViewer(items,i) {

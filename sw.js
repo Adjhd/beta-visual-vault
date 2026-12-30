@@ -1,5 +1,5 @@
 const prefix='vault:'+self.registration.scope+':'
-const cacheName=prefix+'8595e7b30f24f1fb6fa6'
+const cacheName=prefix+'v3:168f748f63fac4c4b1b9'
 const shell=['./','./index.html','./assets/app.js','./assets/app.css','./manifest.webmanifest',
   './icons/vault-192.png','./icons/vault-512.png','./icons/apple-touch-icon.png','./vault/config.json','./vault/meta.enc']
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -8,8 +8,14 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
   await self.skipWaiting()
 })()))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
-  for(const key of await caches.keys()) if(key.startsWith(prefix) && key!==cacheName) await caches.delete(key)
+  const stale=(await caches.keys()).filter(key=>key.startsWith(prefix) && key!==cacheName)
+  for(const key of stale) await caches.delete(key)
   await self.clients.claim()
+  // An older cache-first worker may have served its own UI on the update navigation.
+  if(stale.length) {
+    const windows=await self.clients.matchAll({type:'window'})
+    await Promise.allSettled(windows.filter(c=>c.url.startsWith(self.registration.scope)).map(c=>c.navigate(c.url)))
+  }
 })()))
 self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET' || !e.request.url.startsWith(self.registration.scope)) return

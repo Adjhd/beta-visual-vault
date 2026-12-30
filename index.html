@@ -48,9 +48,12 @@
       <button id="feature"></button>
       <div class="pager"><button id="prevCover" aria-label="上一组"><i data-icon="left"></i></button><span id="position"></span><button id="nextCover" aria-label="下一组"><i data-icon="right"></i></button></div>
     </article>
+    <div id="browse">
     <div class="bar">
-      <h1>作品集 <small id="count" aria-live="polite"></small></h1>
-      <label id="search"><i data-icon="search"></i><input type="search" placeholder="搜索角色、IP、配方" aria-label="搜索角色、IP、配方"></label>
+      <div class="split heading"><h1>作品集 <small id="count" aria-live="polite"></small></h1>
+        <div id="modes" role="group" aria-label="浏览方式"><button value="all">全部作品</button><button value="roles">按角色</button></div>
+      </div>
+      <label id="search"><i data-icon="search"></i><input type="search" aria-label="搜编号、角色、IP、配方"></label>
       <button id="filter" aria-label="更多筛选与排序" aria-expanded="false" aria-controls="fields"><i data-icon="filter"></i></button>
     </div>
     <div class="filters">
@@ -58,10 +61,17 @@
       <div id="fields">
         <label class="field"><i data-icon="frame"></i><span></span><i data-icon="down"></i><select id="aspect" aria-label="画幅"><option value="">全部画幅</option><option value="portrait">竖屏手机壁纸</option><option value="wide">16:9 电脑壁纸</option></select></label>
         <label class="field"><i data-icon="layers"></i><span></span><i data-icon="down"></i><select id="family" aria-label="工作流"><option value="">工作流</option></select></label>
-        <label class="field"><i data-icon="sort"></i><span></span><i data-icon="down"></i><select id="sort" aria-label="排序"><option value="featured">精选</option><option value="new">最新</option><!--PRIVATE--><option value="views">浏览</option><option value="likes">点赞</option><option value="cover_ctr">点击率</option><!--END--></select></label>
+        <label class="field"><i data-icon="sort"></i><span></span><i data-icon="down"></i><select id="sort" aria-label="排序"><option value="new">最新</option><option value="featured">精选</option><!--PRIVATE--><option value="views">浏览</option><option value="likes">点赞</option><option value="cover_ctr">点击率</option><!--END--></select></label>
       </div>
     </div>
     <button id="scope" hidden></button>
+    <div class="split" id="roleTools" hidden><span></span><div class="chips" id="order"></div></div>
+    </div>
+    <div id="roleHead" hidden>
+      <button id="returnRoles"><i data-icon="left"></i>返回角色</button>
+      <div><h2></h2><p></p></div>
+      <button id="playRole">全屏连看</button>
+    </div>
     <div class="grid" id="wall"></div>
     <div id="empty" hidden><p>没有符合条件的作品</p><button class="pill" id="clear">清空筛选</button></div>
   </section>
@@ -69,7 +79,7 @@
   <section id="library" hidden></section>
 </main>
 <dialog id="light" aria-label="全屏浏览">
-  <div class="viewer-head"><button id="close" aria-label="关闭"><i data-icon="close"></i></button><span id="index"></span><button id="zoom" aria-label="放大"><i data-icon="zoom"></i></button></div>
+  <div class="viewer-head"><button id="close" aria-label="关闭"><i data-icon="close"></i></button><b id="identity"></b><span id="index"></span><button id="zoom" aria-label="放大"><i data-icon="zoom"></i></button></div>
   <div id="stage"><img alt="" draggable="false"></div>
   <button class="turn back" aria-label="上一张"><i data-icon="left"></i></button>
   <button class="turn forward" aria-label="下一张"><i data-icon="right"></i></button>
