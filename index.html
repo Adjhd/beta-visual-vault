@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'">
+<meta name="referrer" content="no-referrer">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<meta name="color-scheme" content="dark light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Private Gallery">
+<title>Private Gallery</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/vault-192.png">
+<link rel="stylesheet" href="assets/app.css">
+<script defer src="assets/app.js"></script>
+</head>
+<body>
+<section id="gate" aria-labelledby="title">
+  <form id="unlock" autocomplete="off">
+    <div class="seal"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="6" y="13" width="20" height="15" rx="4"/><path d="M10 13V9a6 6 0 0 1 12 0v4M16 19v3"/></svg></div>
+    <h1 id="title">Private Gallery</h1>
+    <p>输入口令，解锁此画廊</p>
+    <label><input id="code" aria-label="访问口令" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="访问口令" required></label>
+    <button type="submit">解锁 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+    <div role="status" aria-live="polite" id="message"></div>
+    <small>仅在本机解密 · 口令不会上传</small>
+  </form>
+</section>
+<div id="exhibit" hidden></div>
+<template id="template">
+<header><div class="wrap head">
+  <button class="brand" aria-label="Beta 画廊首页"><svg viewBox="0 0 36 36" aria-hidden="true"><path fill="#fa6076" d="M18 1 35 31H25L13 10Z"/><path fill="#df405b" d="M11 13 16 22 11 31H1Z"/><path fill="#ff9fa7" d="m18 25 3.5 6h-7Z"/></svg><b>Beta</b><span>视觉画廊</span></button>
+  <nav aria-label="页面导航">
+    <button data-tab="gallery" aria-current="page"><i data-icon="grid"></i>画廊</button>
+    <!--PRIVATE--><button data-tab="analytics"><i data-icon="chart"></i>数据复盘</button><!--END-->
+    <button data-tab="library"><i data-icon="layers"></i>工作流库</button>
+  </nav>
+  <div class="tools"><button id="theme" aria-label="切换主题"></button><button id="lock">锁定</button></div>
+</div></header>
+<main class="wrap">
+  <p id="notice" role="status">正在整理展厅…</p>
+  <section id="gallery" hidden aria-label="作品画廊">
+    <article id="hero" aria-label="精选组图">
+      <button id="feature"></button>
+      <div class="pager"><button id="prevCover" aria-label="上一组"><i data-icon="left"></i></button><span id="position"></span><button id="nextCover" aria-label="下一组"><i data-icon="right"></i></button></div>
+    </article>
+    <div class="bar">
+      <h1>作品集 <small id="count" aria-live="polite"></small></h1>
+      <label id="search"><i data-icon="search"></i><input type="search" placeholder="搜索角色、IP、配方" aria-label="搜索角色、IP、配方"></label>
+      <button id="filter" aria-label="更多筛选与排序" aria-expanded="false" aria-controls="fields"><i data-icon="filter"></i></button>
+    </div>
+    <div class="filters">
+      <div id="collections" class="chips"></div>
+      <div id="fields">
+        <label class="field"><i data-icon="frame"></i><span></span><i data-icon="down"></i><select id="aspect" aria-label="画幅"><option value="">全部画幅</option><option value="portrait">竖屏手机壁纸</option><option value="wide">16:9 电脑壁纸</option></select></label>
+        <label class="field"><i data-icon="layers"></i><span></span><i data-icon="down"></i><select id="family" aria-label="工作流"><option value="">工作流</option></select></label>
+        <label class="field"><i data-icon="sort"></i><span></span><i data-icon="down"></i><select id="sort" aria-label="排序"><option value="featured">精选</option><option value="new">最新</option><!--PRIVATE--><option value="views">浏览</option><option value="likes">点赞</option><option value="cover_ctr">点击率</option><!--END--></select></label>
+      </div>
+    </div>
+    <button id="scope" hidden></button>
+    <div class="grid" id="wall"></div>
+    <div id="empty" hidden><p>没有符合条件的作品</p><button class="pill" id="clear">清空筛选</button></div>
+  </section>
+  <!--PRIVATE--><section id="analytics" hidden></section><!--END-->
+  <section id="library" hidden></section>
+</main>
+<dialog id="light" aria-label="全屏浏览">
+  <div class="viewer-head"><button id="close" aria-label="关闭"><i data-icon="close"></i></button><span id="index"></span><button id="zoom" aria-label="放大"><i data-icon="zoom"></i></button></div>
+  <div id="stage"><img alt="" draggable="false"></div>
+  <button class="turn back" aria-label="上一张"><i data-icon="left"></i></button>
+  <button class="turn forward" aria-label="下一张"><i data-icon="right"></i></button>
+  <div class="sheet"><div class="actions">
+    <button id="expand" aria-controls="details" aria-expanded="false"><i data-icon="up"></i><span>作品配方</span></button>
+    <a id="hd" target="_blank" rel="noopener">查看高清</a>
+    <a id="save" download><i data-icon="save"></i>保存 2K</a>
+  </div><div id="details" hidden></div></div>
+<div id="tip" role="status" hidden></div></dialog>
+</template></body></html>
