@@ -1,5 +1,5 @@
 const prefix='vault:'+self.registration.scope+':'
-const cacheName=prefix+'v3:168f748f63fac4c4b1b9'
+const cacheName=prefix+'v3:d3187c3c60062fa3df6c'
 const shell=['./','./index.html','./assets/app.js','./assets/app.css','./manifest.webmanifest',
   './icons/vault-192.png','./icons/vault-512.png','./icons/apple-touch-icon.png','./vault/config.json','./vault/meta.enc']
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -14,7 +14,10 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
   // An older cache-first worker may have served its own UI on the update navigation.
   if(stale.length) {
     const windows=await self.clients.matchAll({type:'window'})
-    await Promise.allSettled(windows.filter(c=>c.url.startsWith(self.registration.scope)).map(c=>c.navigate(c.url)))
+    // Navigation fetches depend on activation completing. Do not block waitUntil on them.
+    for(const client of windows) {
+      if(client.url.startsWith(self.registration.scope)) client.navigate(client.url).catch(()=>{})
+    }
   }
 })()))
 self.addEventListener('fetch',e=>{
