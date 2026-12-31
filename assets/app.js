@@ -116,7 +116,8 @@ const names = {
   'Qwen2511+Krea2':'Qwen 2511 → Krea 2',
 }
 const familyName = name => names[name] || name.split('+').map(x => names[x] || x).join(' / ')
-const label = w => w.post_number ? `P${w.post_number} · ${pad(w.slide)}` : w.style_id
+const label = w => w.collection==='studio' ? '画廊上新' : w.post_number ? `P${w.post_number} · ${pad(w.slide)}` : w.style_id
+const seriesKey = w => w.drop_id || w.post_id
 const role = w => w.character_group
 let grouped=false, activeRole=null, roleOrder='recent', returnY=0
 const albums=new Map()
@@ -178,12 +179,13 @@ function mark(target, val) {
 function showCover(delta) {
   coverIndex = (coverIndex+delta+covers.length)%covers.length
   const w = covers[coverIndex]
-  const series = works.filter(x => x.post_id===w.post_id)
+  const series = works.filter(x => x.collection===w.collection && seriesKey(x)===seriesKey(w))
+  const studio = w.collection==='studio'
   resetImages('#feature img')
   const hero = $('#feature')
   hero.innerHTML = `<img alt="" data-path="${w.thumb_url}">
-    <div class="feature-copy"><div class="eyebrow"><em></em>本期精选 <span>/</span> P${w.post_number}</div>
-    <strong>${safe(role(w))}</strong><p>${safe(w.ip)}<span>·</span>${series.length} 幅作品</p>
+    <div class="feature-copy"><div class="eyebrow"><em></em>本期精选 <span>/</span> ${studio?'画廊上新':'P'+w.post_number}</div>
+    <strong>${safe(studio?w.post_title:role(w))}</strong><p>${safe(studio?w.published_at.slice(0,10):w.ip)}<span>·</span>${series.length} 幅作品</p>
     <span class="cta">浏览组图 ${icon('arrow')}</span></div>`
   observer.observe(hero.querySelector('img'))
   hero.onclick = () => openViewer(series,0)
@@ -221,12 +223,13 @@ function setupGallery() {
   const groups = [['','全部'],['posts',`小红书 P${Math.min(...ids)}–P${Math.max(...ids)}`],['catalog','画风集 v'+db.catalog_version]]
   /*PRIVATE*/
   const pending = posts.find(w => w.status==='pending')
+  if (works.some(w=>w.collection==='studio')) groups.splice(1,0,['studio','画廊上新'])
   if (pending) groups.push(['pending','今晚新品 · '+pending.character])
   /*END*/
   chips($('#collections'), groups, key => {scope=null; collection=key; render()})
   for (const flow of new Set(works.map(w => w.workflow_family))) family.add(new Option(familyName(flow),flow))
-  covers = posts.filter(w => /*PRIVATE*/w.status!=='deleted' && /*END*/w.width>w.height)
-    .filter((w,i,rows) => i===rows.findIndex(x => x.post_id===w.post_id)).slice(0,5)
+  covers = works.filter(w => seriesKey(w) && /*PRIVATE*/w.status!=='deleted' && /*END*/w.width>w.height)
+    .filter((w,i,rows) => i===rows.findIndex(x => x.collection===w.collection && seriesKey(x)===seriesKey(w))).slice(0,5)
   if (covers.length) showCover(0)
   $('#prevCover').onclick = () => showCover(-1)
   $('#nextCover').onclick = () => showCover(1)
@@ -286,12 +289,12 @@ function render() {
     if ((aspect.value==='wide' && w.aspect!=='16:9') || (aspect.value==='portrait' && w.width>=w.height)) return false
     if (family.value && w.workflow_family!==family.value) return false
     return !term || [role(w),w.character,w.character_ip,w.ip,w.post_title,label(w),w.style_id,w.workflow_family,familyName(w.workflow_family),
-      w.recipe_note,...w.base_models,...w.loras.map(l => l.name)].join(' ').toLowerCase().includes(term)
+      w.caption,w.recipe_note,...w.base_models,...w.loras.map(l => l.name)].join(' ').toLowerCase().includes(term)
   })
   const key = sort.value
   if (key==='featured' && !scope) results.sort((a,b) => /*PRIVATE*/(a.status==='deleted')-(b.status==='deleted') || /*END*/(a.slide||1)-(b.slide||1))
-  else if (key==='new') results.sort((a,b) => (b.post_number||0)-(a.post_number||0))
-  /*PRIVATE*/else if (key!=='featured') results.sort((a,b) => (b.metrics?.[key]??-1)-(a.metrics?.[key]??-1))/*END*/
+  // The builder emits newest first, with stable within-series order.
+  /*PRIVATE*/else if (key!=='featured' && key!=='new') results.sort((a,b) => (b.metrics?.[key]??-1)-(a.metrics?.[key]??-1))/*END*/
   if(listing) {
     const hits=new Set(results.map(role))
     const sets=[...albums.values()].filter(items=>hits.has(role(items[0])))
@@ -373,7 +376,7 @@ function change(step) {
   /*END*/
   details.innerHTML=`<div class="split copyRow"><h2><strong>${w.code}</strong> · ${safe(role(w))}</h2>
     <button id="copyCode" aria-live="polite">复制编号</button></div><p>${safe(w.character_ip)}　${label(w)}　${safe(w.post_title)}</p>
-    <p>原图 ${w.width} × ${w.height}　/　${w.aspect}</p>${recipe(w)}${metrics}`
+    ${w.caption?`<p>${safe(w.caption)}</p>`:''}<p>原图 ${w.width} × ${w.height}　/　${w.aspect}</p>${recipe(w)}${metrics}`
   $('#copyCode').onclick=async e=>{
     const button=e.currentTarget, text=w.code+' '+role(w)
     try {
@@ -517,7 +520,7 @@ function experiments() {
 /*END*/
 
 function library() {
-  const posts=works.filter(w=>w.collection==='posts' /*PRIVATE*/&& w.status!=='deleted'/*END*/)
+  const posts=works.filter(w=>w.collection!=='catalog' /*PRIVATE*/&& w.status!=='deleted'/*END*/)
   const flows=[...new Set(posts.map(w=>w.workflow_family))]
   let extra=''
   /*PRIVATE*/
