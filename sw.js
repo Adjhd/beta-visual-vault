@@ -1,5 +1,5 @@
 const prefix='vault:'+self.registration.scope+':'
-const cacheName=prefix+'v5:993a2a134d7c17136902'
+const cacheName=prefix+'v5:b05144fe63dcb2431706'
 const shell=['./','./index.html','./assets/app.js','./assets/app.css','./manifest.webmanifest',
   './icons/vault-192.png','./icons/vault-512.png','./icons/apple-touch-icon.png','./vault/config.json','./vault/meta.enc']
 self.addEventListener('install',e=>e.waitUntil((async()=>{
